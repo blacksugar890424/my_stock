@@ -39,87 +39,82 @@ function setStatus(msg, isError = false) {
     elStatus.style.color = isError ? '#ef4444' : '#2563eb';
 }
 
-// 多重代理抓取器（防止單一公共代理掛掉）
-async function fetchWithFallback(targetUrl) {
-    const proxies = [
-        url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-        url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
-        url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`
-    ];
-
-    for (const makeProxyUrl of proxies) {
-        try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 6000); // 6秒超時自動換下一個代理
-
-            const response = await fetch(makeProxyUrl(targetUrl), { signal: controller.signal });
-            clearTimeout(timeoutId);
-
-            if (response.ok) {
-                return await response.json();
-            }
-        } catch (err) {
-            console.warn('代理節點失敗，切換下一個備援...', err);
-        }
-    }
-    throw new Error('所有報價伺服器連線逾時，請稍後再試或手動輸入');
+// 取得過去 N 天的 YYYY-MM-DD 日期字串
+function getPastDateString(daysAgo) {
+    const date = new Date();
+    date.setDate(date.getDate() - daysAgo);
+    return date.toISOString().split('T')[0];
 }
 
-// 查詢台股（串接證交所 TWSE 官方即時 API，自動判斷上市 tse / 上櫃 otc）
+// 查詢台股（使用 FinMind 開放資料 API，支援原生 CORS、免代理、穩定快速）
 async function fetchTaiwanStock(code) {
     const cleanCode = code.replace(/\.TWO?$/i, '');
-    const twseUrl = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_${cleanCode}.tw|otc_${cleanCode}.tw&json=1&delay=0`;
-    
-    const data = await fetchWithFallback(twseUrl);
-    if (!data || !data.msgArray || data.msgArray.length === 0) {
+    const startDate = getPastDateString(10); // 抓取近10天資料，避開週末與連假
+
+    // 1. 並行查詢「股票中文名稱」與「最新收盤價」
+    const infoUrl = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo&data_id=${cleanCode}`;
+    const priceUrl = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${cleanCode}&start_date=${startDate}`;
+
+    const [infoRes, priceRes] = await Promise.all([
+        fetch(infoUrl),
+        fetch(priceUrl)
+    ]);
+
+    if (!infoRes.ok || !priceRes.ok) {
+        throw new Error('台股資料庫連線失敗');
+    }
+
+    const infoJson = await infoRes.json();
+    const priceJson = await priceRes.json();
+
+    if (!priceJson.data || priceJson.data.length === 0) {
         throw new Error(`找不到台股代碼 ${cleanCode}`);
     }
 
-    // 過濾出有效資料（有股票名稱 n 的項目）
-    const info = data.msgArray.find(item => item.n && item.c === cleanCode);
-    if (!info) {
-        throw new Error(`找不到台股代碼 ${cleanCode}`);
-    }
-
-    // 證交所即時成交價為 z，若盤前或無成交（顯示 '-'）則改取昨收價 y
-    let price = parseFloat(info.z);
-    if (isNaN(price) || price <= 0) {
-        price = parseFloat(info.y);
-    }
-
-    if (isNaN(price) || price <= 0) {
-        throw new Error(`無法取得 ${info.n} 的有效價格`);
-    }
+    // 取得最新一筆交易日的收盤價
+    const latestRecord = priceJson.data[priceJson.data.length - 1];
+    const stockName = (infoJson.data && infoJson.data.length > 0) 
+        ? infoJson.data[0].stock_name 
+        : cleanCode;
 
     return {
         symbol: cleanCode,
-        name: info.n,
-        price: price
+        name: stockName,
+        price: latestRecord.close,
+        date: latestRecord.date
     };
 }
 
-// 查詢美股（透過 Yahoo Finance API）
+// 查詢美股（使用 Finnhub 免費公開沙盒/展示金鑰，支援原生 CORS）
 async function fetchUSStock(symbol) {
     const cleanSymbol = symbol.trim().toUpperCase();
-    const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cleanSymbol)}?interval=1d&range=1d`;
-    
-    const data = await fetchWithFallback(yahooUrl);
-    if (!data.chart || !data.chart.result || data.chart.result.length === 0) {
+    // 使用公開測試 Token 查詢即時報價
+    const token = 'sandbox_c8k2v2aad3ift3b8c0g0'; 
+    const quoteUrl = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(cleanSymbol)}&token=${token}`;
+
+    const res = await fetch(quoteUrl);
+    if (!res.ok) {
+        throw new Error(`無法查詢美股 ${cleanSymbol}`);
+    }
+
+    const data = await res.json();
+    // Finnhub 的 c 代表 Current price (現價)，pc 代表 Previous close (昨收)
+    const price = data.c || data.pc;
+
+    if (!price || price <= 0) {
         throw new Error(`找不到美股代碼 ${cleanSymbol}`);
     }
 
-    const meta = data.chart.result[0].meta;
     return {
-        symbol: meta.symbol,
-        name: meta.shortName || meta.longName || meta.symbol,
-        price: meta.regularMarketPrice
+        symbol: cleanSymbol,
+        name: cleanSymbol,
+        price: price
     };
 }
 
 // 統一查詢入口（自動判斷台股或美股）
 async function fetchStockQuote(rawSymbol) {
     const clean = rawSymbol.trim().toUpperCase();
-    // 判斷是否為台股（4~6碼數字開頭，或結尾帶 .TW / .TWO）
     if (/^\d{4,6}[A-Z]?(\.TWO?)?$/.test(clean)) {
         return await fetchTaiwanStock(clean);
     } else {
@@ -136,14 +131,15 @@ btnSearch.addEventListener('click', async () => {
     }
 
     btnSearch.disabled = true;
-    setStatus('正在查詢即時股價（自動切換備援線路）...');
+    setStatus('正在查詢股價...');
 
     try {
         const quote = await fetchStockQuote(symbol);
         elSymbol.value = quote.symbol;
         elName.value = quote.name;
         elPrice.value = quote.price;
-        setStatus(`查詢成功：${quote.name} (${quote.price})`);
+        const dateNote = quote.date ? `（報價日期：${quote.date}）` : '';
+        setStatus(`查詢成功：${quote.name} - ${quote.price} ${dateNote}`);
     } catch (err) {
         setStatus(`${err.message}（您仍可手動輸入名稱與價格）`, true);
     } finally {
@@ -163,7 +159,6 @@ btnAddAsset.addEventListener('click', () => {
         return;
     }
 
-    // 檢查是否已存在相同代碼，若有則累加股數並更新單價
     const existingIndex = assets.findIndex(item => item.symbol === symbol);
     if (existingIndex > -1) {
         assets[existingIndex].shares += shares;
@@ -176,7 +171,6 @@ btnAddAsset.addEventListener('click', () => {
     saveAndRender();
     setStatus(`已將 ${name} (${shares} 股) 加入資產！`);
 
-    // 清空輸入框
     elSymbol.value = '';
     elName.value = '';
     elPrice.value = '';
@@ -230,7 +224,6 @@ function renderAssets() {
     elTotalValue.textContent = `$ ${formatCurrency(totalValue)}`;
     elTotalCount.textContent = `${assets.length} 檔`;
 
-    // 同步更新下方試算器的「初始本金」並重新計算
     elInitialPrincipal.value = Math.round(totalValue);
     calculateProjection();
 
@@ -270,7 +263,6 @@ function calculateProjection() {
     let totalInvested = principal;
 
     for (let year = 1; year <= 10; year++) {
-        // 每年 12 個月按月複利計算
         for (let m = 1; m <= 12; m++) {
             currentTotal = (currentTotal + monthly) * (1 + monthlyRate);
             totalInvested += monthly;

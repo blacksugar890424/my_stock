@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人股票資產管理與複利估算</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📈 個人股票資產管理系統</h1>
+            <p class="subtitle">資料儲存於瀏覽器本地端 (LocalStorage)，支援台股與美股查詢</p>
+        </header>
+
+        <!-- 區塊 1 & 2：查詢股票與新增資產 -->
+        <section class="card">
+            <h2>1. 查詢股票與新增資產</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="stockSymbol">股票代碼</label>
+                    <div class="input-with-btn">
+                        <input type="text" id="stockSymbol" placeholder="例如: 2330, 0050, AAPL">
+                        <button type="button" id="btnSearch" class="btn-secondary">查詢股價</button>
+                    </div>
+                    <small class="hint">台股請直接輸入數字（如 2330），美股請輸入英文代碼（如 NVDA）</small>
+                </div>
+            </div>
+
+            <div class="form-row grid-3">
+                <div class="form-group">
+                    <label for="stockName">股票名稱</label>
+                    <input type="text" id="stockName" placeholder="查詢後自動帶入或手動輸入">
+                </div>
+                <div class="form-group">
+                    <label for="stockPrice">目前單價</label>
+                    <input type="number" id="stockPrice" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label for="stockShares">持有股數</label>
+                    <input type="number" id="stockShares" step="1" placeholder="例如: 1000">
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <span id="statusMsg" class="status-msg"></span>
+                <button type="button" id="btnAddAsset" class="btn-primary">＋ 加入我的資產</button>
+            </div>
+        </section>
+
+        <!-- 區塊 3：我的資產總覽 -->
+        <section class="card">
+            <div class="card-header-flex">
+                <h2>2. 我的資產總覽</h2>
+                <button type="button" id="btnRefreshAll" class="btn-outline">🔄 更新全部股價</button>
+            </div>
+
+            <div class="summary-banner">
+                <div class="summary-item">
+                    <span>總資產現值</span>
+                    <strong id="totalAssetValue">$ 0</strong>
+                </div>
+                <div class="summary-item">
+                    <span>持有標的數量</span>
+                    <strong id="totalAssetCount">0 檔</strong>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>代碼</th>
+                            <th>名稱</th>
+                            <th>現價</th>
+                            <th>持有股數</th>
+                            <th>總市值</th>
+                            <th>佔比</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assetTableBody">
+                        <!-- 由 JavaScript 動態生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 區塊 4：未來 1~10 年資產複利估算 -->
+        <section class="card">
+            <h2>3. 未來 1~10 年資產累加估算</h2>
+            <div class="form-row grid-3">
+                <div class="form-group">
+                    <label for="initialPrincipal">初始本金（預設帶入目前總資產）</label>
+                    <input type="number" id="initialPrincipal" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="monthlyContribution">每月定期定額投入</label>
+                    <input type="number" id="monthlyContribution" value="10000" step="1000">
+                </div>
+                <div class="form-group">
+                    <label for="annualRate">預估年化報酬率 (%)</label>
+                    <input type="number" id="annualRate" value="8" step="0.5">
+                </div>
+            </div>
+            <button type="button" id="btnCalculate" class="btn-primary">計算 1~10 年成長</button>
+
+            <div class="table-responsive mt-20">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>年份</th>
+                            <th>累積投入本金</th>
+                            <th>預估總資產</th>
+                            <th>預估總收益 (複利效果)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="projectionTableBody">
+                        <!-- 由 JavaScript 動態生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

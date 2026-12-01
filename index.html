@@ -3,126 +3,1030 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>個人股票資產管理與複利估算</title>
-    <link rel="stylesheet" href="style.css">
+    <title>WealthFlow — 個人股票資產管理與複利估算</title>
+    <!-- Google Fonts: Plus Jakarta Sans, Noto Sans TC & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Interactive Financial Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#4f46e5',
+                            600: '#4338ca',
+                            700: '#3730a3',
+                            900: '#1e1b4b',
+                        },
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 2px 12px -2px rgba(15, 23, 42, 0.04), 0 1px 3px -1px rgba(15, 23, 42, 0.03)',
+                        'card': '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(226, 232, 240, 0.8)',
+                        'glow': '0 10px 25px -5px rgba(79, 70, 229, 0.25)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.06) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Smooth spinner animation */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-fast {
+            animation: spin 0.7s linear infinite;
+        }
+
+        /* Input focus ring enhancement */
+        .fintech-input {
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .fintech-input:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+        }
+    </style>
 </head>
-<body>
-    <div class="container">
-        <header>
-            <h1>📈 個人股票資產管理系統</h1>
-            <p class="subtitle">資料儲存於瀏覽器本地端 (LocalStorage)，支援台股與美股查詢</p>
-        </header>
+<body class="min-h-screen flex flex-col">
 
-        <!-- 區塊 1 & 2：查詢股票與新增資產 -->
-        <section class="card">
-            <h2>1. 查詢股票與新增資產</h2>
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="stockSymbol">股票代碼</label>
-                    <div class="input-with-btn">
-                        <input type="text" id="stockSymbol" placeholder="例如: 2330, 0050, AAPL">
-                        <button type="button" id="btnSearch" class="btn-secondary">查詢股價</button>
+    <!-- Top Navigation Bar -->
+    <nav class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-900 tracking-tight text-base sm:text-lg">個人股票資產管理系統</span>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-600 border border-brand-100">
+                            FINTECH PRO
+                        </span>
                     </div>
-                    <small class="hint">台股請直接輸入數字（如 2330），美股請輸入英文代碼（如 NVDA）</small>
                 </div>
             </div>
 
-            <div class="form-row grid-3">
-                <div class="form-group">
-                    <label for="stockName">股票名稱</label>
-                    <input type="text" id="stockName" placeholder="查詢後自動帶入或手動輸入">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="hidden md:flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-slate-100/80 px-3 py-1.5 rounded-full border border-slate-200/60">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>台股 & 美股即時報價</span>
                 </div>
-                <div class="form-group">
-                    <label for="stockPrice">目前單價</label>
-                    <input type="number" id="stockPrice" step="0.01" placeholder="0.00">
-                </div>
-                <div class="form-group">
-                    <label for="stockShares">持有股數</label>
-                    <input type="number" id="stockShares" step="1" placeholder="例如: 1000">
+                <div class="flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-2xs">
+                    <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <span>LocalStorage 本地儲存</span>
                 </div>
             </div>
+        </div>
+    </nav>
 
-            <div class="action-bar">
-                <span id="statusMsg" class="status-msg"></span>
-                <button type="button" id="btnAddAsset" class="btn-primary">＋ 加入我的資產</button>
+    <!-- Main Dashboard Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- Top KPI Metrics Grid -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+            <!-- KPI 1: Total Portfolio Value -->
+            <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-2xl p-5 sm:p-6 text-white shadow-card">
+                <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-indigo-500/20 blur-2xl pointer-events-none"></div>
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-medium uppercase tracking-wider text-slate-300">總資產現值</span>
+                    <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-indigo-300">
+                        <i data-lucide="wallet" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <strong id="totalAssetValue" class="font-mono tabular-nums text-2xl sm:text-3xl font-bold tracking-tight text-white">$ 0</strong>
+                </div>
+                <p class="mt-2 text-xs text-slate-400 flex items-center gap-1">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>依最新查詢股價即時加總</span>
+                </p>
+            </div>
+
+            <!-- KPI 2: Holdings Count -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-card flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">持有標的數量</span>
+                    <div class="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center text-brand-600">
+                        <i data-lucide="layers" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <strong id="totalAssetCount" class="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900">0 檔</strong>
+                </div>
+                <p class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                    <span class="inline-block w-1.5 h-1.5 rounded-full bg-brand-500"></span>
+                    <span>涵蓋台股與美股投資組合</span>
+                </p>
+            </div>
+
+            <!-- KPI 3: 10-Year Projected Wealth -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-card flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">預估 10 年後總資產</span>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <strong id="kpiTenYearValue" class="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-emerald-600">$ 0</strong>
+                </div>
+                <p class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                    <i data-lucide="trending-up" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <span id="kpiTenYearSub">依據下方複利參數動態試算</span>
+                </p>
             </div>
         </section>
 
-        <!-- 區塊 3：我的資產總覽 -->
-        <section class="card">
-            <div class="card-header-flex">
-                <h2>2. 我的資產總覽</h2>
-                <button type="button" id="btnRefreshAll" class="btn-outline">🔄 更新全部股價</button>
+        <!-- Section 1: Search & Add Asset -->
+        <section class="bg-white rounded-2xl shadow-card overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-brand-50 text-brand-600 font-mono text-xs font-bold flex items-center justify-center">1</span>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">查詢股票與新增資產</h2>
+                </div>
+                <span class="text-xs text-slate-400">台股輸入數字代碼（如 2330），美股輸入英文代號（如 NVDA）</span>
             </div>
 
-            <div class="summary-banner">
-                <div class="summary-item">
-                    <span>總資產現值</span>
-                    <strong id="totalAssetValue">$ 0</strong>
-                </div>
-                <div class="summary-item">
-                    <span>持有標的數量</span>
-                    <strong id="totalAssetCount">0 檔</strong>
-                </div>
-            </div>
+            <div class="p-5 sm:p-6 space-y-5">
+                <!-- Search Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                    <div class="lg:col-span-5">
+                        <label for="stockSymbol" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            股票代碼 <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <i data-lucide="search" class="w-4 h-4"></i>
+                                </div>
+                                <input type="text" id="stockSymbol" placeholder="例如: 2330, 0050, AAPL"
+                                    class="fintech-input w-full pl-9 pr-3 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-mono uppercase placeholder:font-sans placeholder:normal-case text-slate-900 focus:bg-white focus:outline-none">
+                            </div>
+                            <button type="button" id="btnSearch"
+                                class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white text-sm font-semibold transition-all shadow-2xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap">
+                                <i data-lucide="radar" class="w-4 h-4" id="searchIcon"></i>
+                                <span id="searchBtnText">查詢股價</span>
+                            </button>
+                        </div>
+                    </div>
 
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>代碼</th>
-                            <th>名稱</th>
-                            <th>現價</th>
-                            <th>持有股數</th>
-                            <th>總市值</th>
-                            <th>佔比</th>
-                            <th>操作</th>
-                        </tr>
-                    </thead>
-                    <tbody id="assetTableBody">
-                        <!-- 由 JavaScript 動態生成 -->
-                    </tbody>
-                </table>
+                    <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        <div>
+                            <label for="stockName" class="block text-xs font-semibold text-slate-700 mb-1.5">股票名稱</label>
+                            <input type="text" id="stockName" placeholder="自動帶入或手動輸入"
+                                class="fintech-input w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="stockPrice" class="block text-xs font-semibold text-slate-700 mb-1.5">目前單價</label>
+                            <input type="number" id="stockPrice" step="0.01" placeholder="0.00"
+                                class="fintech-input w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-mono tabular-nums text-slate-900 focus:bg-white focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="stockShares" class="block text-xs font-semibold text-slate-700 mb-1.5">持有股數</label>
+                            <input type="number" id="stockShares" step="1" placeholder="例如: 1000"
+                                class="fintech-input w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-mono tabular-nums text-slate-900 focus:bg-white focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action & Status Bar -->
+                <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div id="statusWrapper" class="min-h-[28px] flex items-center">
+                        <span id="statusMsg" class="text-xs sm:text-sm font-medium text-slate-500">輸入代碼並點擊查詢，或直接手動輸入部位資訊</span>
+                    </div>
+                    <button type="button" id="btnAddAsset"
+                        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-sm font-semibold transition-all shadow-sm hover:shadow-glow">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>加入我的資產</span>
+                    </button>
+                </div>
             </div>
         </section>
 
-        <!-- 區塊 4：未來 1~10 年資產複利估算 -->
-        <section class="card">
-            <h2>3. 未來 1~10 年資產累加估算</h2>
-            <div class="form-row grid-3">
-                <div class="form-group">
-                    <label for="initialPrincipal">初始本金（預設帶入目前總資產）</label>
-                    <input type="number" id="initialPrincipal" value="0">
+        <!-- Section 2: Portfolio Overview & Asset Allocation -->
+        <section class="bg-white rounded-2xl shadow-card overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-brand-50 text-brand-600 font-mono text-xs font-bold flex items-center justify-center">2</span>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">我的資產總覽</h2>
                 </div>
-                <div class="form-group">
-                    <label for="monthlyContribution">每月定期定額投入</label>
-                    <input type="number" id="monthlyContribution" value="10000" step="1000">
-                </div>
-                <div class="form-group">
-                    <label for="annualRate">預估年化報酬率 (%)</label>
-                    <input type="number" id="annualRate" value="8" step="0.5">
-                </div>
+                <button type="button" id="btnRefreshAll"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-brand-50 text-brand-600 border border-brand-200 text-xs sm:text-sm font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refreshIcon"></i>
+                    <span id="refreshBtnText">更新全部股價</span>
+                </button>
             </div>
-            <button type="button" id="btnCalculate" class="btn-primary">計算 1~10 年成長</button>
 
-            <div class="table-responsive mt-20">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>年份</th>
-                            <th>累積投入本金</th>
-                            <th>預估總資產</th>
-                            <th>預估總收益 (複利效果)</th>
-                        </tr>
-                    </thead>
-                    <tbody id="projectionTableBody">
-                        <!-- 由 JavaScript 動態生成 -->
-                    </tbody>
-                </table>
+            <div class="p-5 sm:p-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Holdings Table (Left / Main) -->
+                    <div id="tableContainer" class="lg:col-span-8 overflow-x-auto rounded-xl border border-slate-200/80">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4">代碼 / 市場</th>
+                                    <th class="py-3 px-4">名稱</th>
+                                    <th class="py-3 px-4 text-right">現價</th>
+                                    <th class="py-3 px-4 text-right">持有股數</th>
+                                    <th class="py-3 px-4 text-right">總市值</th>
+                                    <th class="py-3 px-4 w-32">佔比</th>
+                                    <th class="py-3 px-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Asset Allocation Chart Card (Right) -->
+                    <div id="allocationChartCard" class="lg:col-span-4 bg-slate-50/70 rounded-xl border border-slate-200/80 p-5 flex flex-col items-center justify-center min-h-[280px]">
+                        <div class="w-full flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">資產配置佔比</h3>
+                            <span class="text-[11px] text-slate-400">依市值計算</span>
+                        </div>
+                        <div id="chartWrapper" class="relative w-full max-w-[220px] aspect-square flex items-center justify-center">
+                            <canvas id="allocationChart"></canvas>
+                            <!-- Center Overlay Text -->
+                            <div id="donutCenterLabel" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                <span class="text-[10px] font-medium text-slate-400 uppercase">總持股</span>
+                                <span id="donutCountText" class="font-mono text-base font-bold text-slate-800">0 檔</span>
+                            </div>
+                        </div>
+                        <div id="emptyChartPlaceholder" class="hidden text-center py-8">
+                            <div class="w-12 h-12 rounded-full bg-slate-200/60 flex items-center justify-center mx-auto mb-2.5 text-slate-400">
+                                <i data-lucide="pie-chart" class="w-6 h-6"></i>
+                            </div>
+                            <p class="text-xs text-slate-500">新增資產後將自動顯示配置圓環圖</p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
+
+        <!-- Section 3: 1-10 Year Compound Interest Projection -->
+        <section class="bg-white rounded-2xl shadow-card overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 font-mono text-xs font-bold flex items-center justify-center">3</span>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">未來 1~10 年資產累加複利估算</h2>
+                </div>
+                <span class="text-xs text-slate-400">採每月複利滾存公式試算</span>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-6">
+                <!-- Parameters Control Bar -->
+                <div class="bg-slate-50/80 rounded-xl p-4 sm:p-5 border border-slate-200/70">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                        <div>
+                            <label for="initialPrincipal" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                初始本金 <span class="text-slate-400 font-normal">(預設帶入現值)</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-mono text-sm">$</span>
+                                <input type="number" id="initialPrincipal" value="0"
+                                    class="fintech-input w-full pl-7 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono tabular-nums text-slate-900 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="monthlyContribution" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                每月定期定額投入
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-mono text-sm">$</span>
+                                <input type="number" id="monthlyContribution" value="10000" step="1000"
+                                    class="fintech-input w-full pl-7 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono tabular-nums text-slate-900 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="annualRate" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                預估年化報酬率 (%)
+                            </label>
+                            <div class="relative">
+                                <input type="number" id="annualRate" value="8" step="0.5"
+                                    class="fintech-input w-full pl-3.5 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono tabular-nums text-slate-900 focus:outline-none">
+                                <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 font-mono text-sm">%</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <button type="button" id="btnCalculate"
+                                class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold transition-all shadow-sm">
+                                <i data-lucide="calculator" class="w-4 h-4"></i>
+                                <span>計算 1~10 年成長</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Growth Visualization & Table Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Stacked Bar Chart (Left) -->
+                    <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200/80 p-4 sm:p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">資產複利成長曲線圖</h3>
+                                <p class="text-xs text-slate-400">累積投入本金 vs. 複利累積收益</p>
+                            </div>
+                            <div class="flex items-center gap-3 text-xs">
+                                <span class="flex items-center gap-1.5 text-slate-600">
+                                    <span class="w-2.5 h-2.5 rounded-xs bg-indigo-500"></span>本金
+                                </span>
+                                <span class="flex items-center gap-1.5 text-slate-600">
+                                    <span class="w-2.5 h-2.5 rounded-xs bg-emerald-400"></span>複利收益
+                                </span>
+                            </div>
+                        </div>
+                        <div class="relative h-[320px] w-full">
+                            <canvas id="projectionChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Yearly Breakdown Table (Right) -->
+                    <div class="lg:col-span-6 overflow-x-auto rounded-xl border border-slate-200/80">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4">年份</th>
+                                    <th class="py-3 px-4 text-right">累積投入本金</th>
+                                    <th class="py-3 px-4 text-right">預估總資產</th>
+                                    <th class="py-3 px-4 text-right">預估總收益</th>
+                                </tr>
+                            </thead>
+                            <tbody id="projectionTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Custom Delete Confirmation Modal (Replaces browser confirm() cleanly) -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 transform transition-all">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">刪除持有資產</h3>
+                    <p id="deleteModalText" class="text-xs text-slate-500 mt-0.5">確定要刪除此筆資產嗎？</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2.5 mt-5">
+                <button type="button" id="btnCancelDelete" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
+                    取消
+                </button>
+                <button type="button" id="btnConfirmDelete" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors">
+                    確認刪除
+                </button>
+            </div>
+        </div>
     </div>
 
-    <script src="app.js"></script>
+    <!-- Footer -->
+    <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+        資料僅儲存於您的個人瀏覽器中 • 報價來源：FinMind 開放資料平台（僅供個人資產紀錄與試算參考）
+    </footer>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // 儲存於 localStorage 的鍵值 (100% 保留原有 Key)
+        const STORAGE_KEY = 'my_stock_assets_v1';
+
+        // 狀態資料
+        let assets = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        let pendingDeleteIndex = null;
+
+        // Chart.js 實例參考
+        let allocationChartInstance = null;
+        let projectionChartInstance = null;
+
+        // DOM 元素參考
+        const elSymbol = document.getElementById('stockSymbol');
+        const elName = document.getElementById('stockName');
+        const elPrice = document.getElementById('stockPrice');
+        const elShares = document.getElementById('stockShares');
+        const elStatus = document.getElementById('statusMsg');
+
+        const btnSearch = document.getElementById('btnSearch');
+        const searchBtnText = document.getElementById('searchBtnText');
+        const searchIcon = document.getElementById('searchIcon');
+
+        const btnAddAsset = document.getElementById('btnAddAsset');
+        const btnRefreshAll = document.getElementById('btnRefreshAll');
+        const refreshBtnText = document.getElementById('refreshBtnText');
+        const refreshIcon = document.getElementById('refreshIcon');
+        const btnCalculate = document.getElementById('btnCalculate');
+
+        const elTotalValue = document.getElementById('totalAssetValue');
+        const elTotalCount = document.getElementById('totalAssetCount');
+        const elKpiTenYearValue = document.getElementById('kpiTenYearValue');
+        const elKpiTenYearSub = document.getElementById('kpiTenYearSub');
+        const elAssetTableBody = document.getElementById('assetTableBody');
+
+        const elInitialPrincipal = document.getElementById('initialPrincipal');
+        const elMonthlyContribution = document.getElementById('monthlyContribution');
+        const elAnnualRate = document.getElementById('annualRate');
+        const elProjectionTableBody = document.getElementById('projectionTableBody');
+
+        const deleteModal = document.getElementById('deleteModal');
+        const deleteModalText = document.getElementById('deleteModalText');
+        const btnCancelDelete = document.getElementById('btnCancelDelete');
+        const btnConfirmDelete = document.getElementById('btnConfirmDelete');
+
+        // 現代金融配色盤
+        const CHART_PALETTE = [
+            '#4f46e5', // Indigo 600
+            '#10b981', // Emerald 500
+            '#0ea5e9', // Sky 500
+            '#f59e0b', // Amber 500
+            '#8b5cf6', // Violet 500
+            '#ec4899', // Pink 500
+            '#14b8a6', // Teal 500
+            '#f97316', // Orange 500
+            '#6366f1', // Indigo 500
+            '#84cc16'  // Lime 500
+        ];
+
+        // 格式化數字為千分位
+        function formatCurrency(num) {
+            return Number(num).toLocaleString('zh-TW', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            });
+        }
+
+        // 判斷是否為台股代碼
+        function isTaiwanSymbol(symbol) {
+            return /^\d{4,6}[A-Z]?(\.TWO?)?$/i.test(symbol.trim());
+        }
+
+        // 顯示狀態提示 (升級為膠囊徽章風格)
+        function setStatus(msg, type = 'info') {
+            elStatus.textContent = msg;
+            elStatus.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium transition-all ';
+            if (type === 'error' || type === true) {
+                elStatus.className += 'bg-rose-50 text-rose-600 border border-rose-200/70';
+            } else if (type === 'success') {
+                elStatus.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200/70';
+            } else {
+                elStatus.className += 'bg-brand-50 text-brand-700 border border-brand-200/70';
+            }
+        }
+
+        // 取得過去 N 天的 YYYY-MM-DD 日期字串
+        function getPastDateString(daysAgo) {
+            const date = new Date();
+            date.setDate(date.getDate() - daysAgo);
+            return date.toISOString().split('T')[0];
+        }
+
+        // 查詢台股（直連 FinMind 開放資料 API，支援原生 CORS、無須代理）
+        async function fetchTaiwanStock(code) {
+            const cleanCode = code.replace(/\.TWO?$/i, '');
+            const startDate = getPastDateString(14); // 抓取近14天資料，避開週末與連假
+
+            const infoUrl = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo&data_id=${cleanCode}`;
+            const priceUrl = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${cleanCode}&start_date=${startDate}`;
+
+            const [infoRes, priceRes] = await Promise.all([
+                fetch(infoUrl),
+                fetch(priceUrl)
+            ]);
+
+            if (!infoRes.ok || !priceRes.ok) {
+                throw new Error('台股資料庫連線失敗');
+            }
+
+            const infoJson = await infoRes.json();
+            const priceJson = await priceRes.json();
+
+            if (!priceJson.data || priceJson.data.length === 0) {
+                throw new Error(`找不到台股代碼 ${cleanCode}`);
+            }
+
+            const latestRecord = priceJson.data[priceJson.data.length - 1];
+            const stockName = (infoJson.data && infoJson.data.length > 0)
+                ? infoJson.data[0].stock_name
+                : cleanCode;
+
+            return {
+                symbol: cleanCode,
+                name: stockName,
+                price: latestRecord.close,
+                date: latestRecord.date
+            };
+        }
+
+        // 查詢美股（直連 FinMind 美股資料集，支援原生 CORS、無須代理）
+        async function fetchUSStock(symbol) {
+            const cleanSymbol = symbol.trim().toUpperCase();
+            const startDate = getPastDateString(14);
+
+            const priceUrl = `https://api.finmindtrade.com/api/v4/data?dataset=USStockPrice&data_id=${encodeURIComponent(cleanSymbol)}&start_date=${startDate}`;
+            const res = await fetch(priceUrl);
+
+            if (!res.ok) {
+                throw new Error(`無法查詢美股 ${cleanSymbol}`);
+            }
+
+            const json = await res.json();
+            if (!json.data || json.data.length === 0) {
+                throw new Error(`找不到美股代碼 ${cleanSymbol}`);
+            }
+
+            const latestRecord = json.data[json.data.length - 1];
+            return {
+                symbol: cleanSymbol,
+                name: cleanSymbol,
+                price: latestRecord.Close || latestRecord.close,
+                date: latestRecord.date
+            };
+        }
+
+        // 統一查詢入口（自動判斷台股或美股）
+        async function fetchStockQuote(rawSymbol) {
+            const clean = rawSymbol.trim().toUpperCase();
+            if (/^\d{4,6}[A-Z]?(\.TWO?)?$/.test(clean)) {
+                return await fetchTaiwanStock(clean);
+            } else {
+                return await fetchUSStock(clean);
+            }
+        }
+
+        // 執行查詢動作
+        async function handleSearch() {
+            const symbol = elSymbol.value.trim();
+            if (!symbol) {
+                setStatus('請先輸入股票代碼！', 'error');
+                elSymbol.focus();
+                return;
+            }
+
+            btnSearch.disabled = true;
+            searchBtnText.textContent = '查詢中...';
+            searchIcon.classList.add('animate-spin-fast');
+            setStatus('正在連線交易所資料庫查詢股價...', 'info');
+
+            try {
+                const quote = await fetchStockQuote(symbol);
+                elSymbol.value = quote.symbol;
+                elName.value = quote.name;
+                elPrice.value = quote.price;
+                const dateNote = quote.date ? ` • 報價日期：${quote.date}` : '';
+                setStatus(`查詢成功：${quote.name} ($${quote.price})${dateNote}`, 'success');
+                elShares.focus();
+            } catch (err) {
+                setStatus(`${err.message}（您仍可手動輸入名稱與價格）`, 'error');
+            } finally {
+                btnSearch.disabled = false;
+                searchBtnText.textContent = '查詢股價';
+                searchIcon.classList.remove('animate-spin-fast');
+            }
+        }
+
+        // 1. 查詢按鈕與 Enter 鍵事件
+        btnSearch.addEventListener('click', handleSearch);
+        elSymbol.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSearch();
+            }
+        });
+
+        // 2. 新增資產按鈕事件
+        btnAddAsset.addEventListener('click', () => {
+            const symbol = elSymbol.value.trim().toUpperCase();
+            const name = elName.value.trim() || symbol;
+            const price = parseFloat(elPrice.value);
+            const shares = parseFloat(elShares.value);
+
+            if (!symbol || isNaN(price) || price <= 0 || isNaN(shares) || shares <= 0) {
+                setStatus('請完整填寫有效的代碼、單價與股數！', 'error');
+                return;
+            }
+
+            const existingIndex = assets.findIndex(item => item.symbol === symbol);
+            if (existingIndex > -1) {
+                assets[existingIndex].shares += shares;
+                assets[existingIndex].price = price;
+                assets[existingIndex].name = name;
+            } else {
+                assets.push({ symbol, name, price, shares });
+            }
+
+            saveAndRender();
+            setStatus(`已將 ${name} (${formatCurrency(shares)} 股) 加入投資組合！`, 'success');
+
+            elSymbol.value = '';
+            elName.value = '';
+            elPrice.value = '';
+            elShares.value = '';
+        });
+
+        // 刪除單筆資產（開啟自訂確認視窗）
+        window.deleteAsset = function(index) {
+            pendingDeleteIndex = index;
+            deleteModalText.textContent = `確定要從投資組合中移除「${assets[index].name} (${assets[index].symbol})」嗎？`;
+            deleteModal.classList.remove('hidden');
+            deleteModal.classList.add('flex');
+        };
+
+        btnCancelDelete.addEventListener('click', () => {
+            pendingDeleteIndex = null;
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+        });
+
+        btnConfirmDelete.addEventListener('click', () => {
+            if (pendingDeleteIndex !== null && assets[pendingDeleteIndex]) {
+                const removedName = assets[pendingDeleteIndex].name;
+                assets.splice(pendingDeleteIndex, 1);
+                saveAndRender();
+                setStatus(`已移除 ${removedName}`, 'info');
+            }
+            pendingDeleteIndex = null;
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+        });
+
+        // 3. 更新全部股價
+        btnRefreshAll.addEventListener('click', async () => {
+            if (assets.length === 0) return;
+            btnRefreshAll.disabled = true;
+            refreshBtnText.textContent = '更新報價中...';
+            refreshIcon.classList.add('animate-spin-fast');
+
+            for (let i = 0; i < assets.length; i++) {
+                try {
+                    const quote = await fetchStockQuote(assets[i].symbol);
+                    assets[i].price = quote.price;
+                    assets[i].name = quote.name;
+                } catch (e) {
+                    console.warn(`更新 ${assets[i].symbol} 失敗`, e);
+                }
+            }
+
+            saveAndRender();
+            btnRefreshAll.disabled = false;
+            refreshBtnText.textContent = '更新全部股價';
+            refreshIcon.classList.remove('animate-spin-fast');
+            setStatus('所有持股最新股價已同步完成！', 'success');
+        });
+
+        // 儲存資料並重新渲染畫面
+        function saveAndRender() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(assets));
+            renderAssets();
+        }
+
+        // 渲染資產配置圓環圖 (Doughnut Chart)
+        function renderAllocationChart(totalValue) {
+            const chartWrapper = document.getElementById('chartWrapper');
+            const emptyPlaceholder = document.getElementById('emptyChartPlaceholder');
+            const donutCountText = document.getElementById('donutCountText');
+
+            if (assets.length === 0 || totalValue <= 0) {
+                chartWrapper.classList.add('hidden');
+                emptyPlaceholder.classList.remove('hidden');
+                if (allocationChartInstance) {
+                    allocationChartInstance.destroy();
+                    allocationChartInstance = null;
+                }
+                return;
+            }
+
+            chartWrapper.classList.remove('hidden');
+            emptyPlaceholder.classList.add('hidden');
+            donutCountText.textContent = `${assets.length} 檔`;
+
+            const labels = assets.map(a => `${a.name} (${a.symbol})`);
+            const dataValues = assets.map(a => a.price * a.shares);
+            const colors = assets.map((_, idx) => CHART_PALETTE[idx % CHART_PALETTE.length]);
+
+            if (allocationChartInstance) {
+                allocationChartInstance.destroy();
+            }
+
+            const ctx = document.getElementById('allocationChart').getContext('2d');
+            allocationChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: colors,
+                        borderColor: '#f8fafc',
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '68%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 10,
+                            cornerRadius: 8,
+                            titleFont: { family: '"Plus Jakarta Sans", "Noto Sans TC", sans-serif', size: 12 },
+                            bodyFont: { family: '"JetBrains Mono", monospace', size: 12 },
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed;
+                                    const pct = ((val / totalValue) * 100).toFixed(1);
+                                    return ` $${formatCurrency(Math.round(val))} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 渲染資產總覽表格
+        function renderAssets() {
+            elAssetTableBody.innerHTML = '';
+            let totalValue = 0;
+
+            assets.forEach(item => {
+                totalValue += item.price * item.shares;
+            });
+
+            elTotalValue.textContent = `$ ${formatCurrency(totalValue)}`;
+            elTotalCount.textContent = `${assets.length} 檔`;
+
+            elInitialPrincipal.value = Math.round(totalValue);
+            calculateProjection();
+            renderAllocationChart(totalValue);
+
+            if (assets.length === 0) {
+                elAssetTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-12 px-4 text-center">
+                            <div class="flex flex-col items-center justify-center text-slate-400">
+                                <div class="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center mb-2.5 text-slate-400">
+                                    <i data-lucide="folder-open" class="w-5 h-5"></i>
+                                </div>
+                                <p class="text-sm font-medium text-slate-600">尚無持有資產資料</p>
+                                <p class="text-xs text-slate-400 mt-0.5">請從上方查詢台股或美股代碼並加入您的投資組合</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            assets.forEach((item, index) => {
+                const marketValue = item.price * item.shares;
+                const ratio = totalValue > 0 ? ((marketValue / totalValue) * 100).toFixed(1) : 0;
+                const isTW = isTaiwanSymbol(item.symbol);
+                const badgeColor = CHART_PALETTE[index % CHART_PALETTE.length];
+
+                const marketBadge = isTW
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                         <span class="w-1.5 h-1.5 rounded-full" style="background-color:${badgeColor}"></span>${item.symbol}
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                         <span class="w-1.5 h-1.5 rounded-full" style="background-color:${badgeColor}"></span>${item.symbol}
+                       </span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/90 transition-colors group';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 whitespace-nowrap">${marketBadge}</td>
+                    <td class="py-3.5 px-4 font-medium text-slate-800 whitespace-nowrap">${item.name}</td>
+                    <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">${formatCurrency(item.price)}</td>
+                    <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">${formatCurrency(item.shares)}</td>
+                    <td class="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">$ ${formatCurrency(marketValue)}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden min-w-[48px]">
+                                <div class="h-full rounded-full transition-all duration-500" style="width: ${ratio}%; background-color: ${badgeColor};"></div>
+                            </div>
+                            <span class="font-mono tabular-nums text-xs font-semibold text-slate-600 w-11 text-right">${ratio}%</span>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                        <button type="button" onclick="deleteAsset(${index})" title="刪除此標的"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                `;
+                elAssetTableBody.appendChild(tr);
+            });
+
+            lucide.createIcons();
+        }
+
+        // 渲染 1~10 年複利成長堆疊柱狀圖
+        function renderProjectionChart(labels, principalSeries, profitSeries) {
+            if (projectionChartInstance) {
+                projectionChartInstance.destroy();
+            }
+
+            const ctx = document.getElementById('projectionChart').getContext('2d');
+            projectionChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '累積投入本金',
+                            data: principalSeries,
+                            backgroundColor: '#6366f1',
+                            borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 4, bottomRight: 4 },
+                            barPercentage: 0.62
+                        },
+                        {
+                            label: '預估總收益 (複利效果)',
+                            data: profitSeries,
+                            backgroundColor: '#34d399',
+                            borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+                            barPercentage: 0.62
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: {
+                                font: { family: '"Plus Jakarta Sans", "Noto Sans TC", sans-serif', size: 11 },
+                                color: '#64748b'
+                            }
+                        },
+                        y: {
+                            stacked: true,
+                            border: { display: false },
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: '"JetBrains Mono", monospace', size: 11 },
+                                color: '#64748b',
+                                callback: function(value) {
+                                    if (value >= 10000) {
+                                        return '$' + (value / 10000).toFixed(0) + '萬';
+                                    }
+                                    return '$' + value;
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            cornerRadius: 10,
+                            titleFont: { family: '"Plus Jakarta Sans", "Noto Sans TC", sans-serif', size: 12, weight: 'bold' },
+                            bodyFont: { family: '"JetBrains Mono", monospace', size: 12 },
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: $ ${formatCurrency(context.parsed.y)}`;
+                                },
+                                footer: function(tooltipItems) {
+                                    const total = tooltipItems.reduce((sum, item) => sum + item.parsed.y, 0);
+                                    return `預估總資產: $ ${formatCurrency(total)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 4. 計算未來 1~10 年複利估算
+        function calculateProjection() {
+            const principal = parseFloat(elInitialPrincipal.value) || 0;
+            const monthly = parseFloat(elMonthlyContribution.value) || 0;
+            const annualRate = (parseFloat(elAnnualRate.value) || 0) / 100;
+            const monthlyRate = annualRate / 12;
+
+            elProjectionTableBody.innerHTML = '';
+
+            let currentTotal = principal;
+            let totalInvested = principal;
+
+            const chartLabels = [];
+            const principalData = [];
+            const profitData = [];
+
+            for (let year = 1; year <= 10; year++) {
+                for (let m = 1; m <= 12; m++) {
+                    currentTotal = (currentTotal + monthly) * (1 + monthlyRate);
+                    totalInvested += monthly;
+                }
+
+                const roundedTotal = Math.round(currentTotal);
+                const roundedInvested = Math.round(totalInvested);
+                const roundedProfit = Math.round(currentTotal - totalInvested);
+
+                chartLabels.push(`第${year}年`);
+                principalData.push(roundedInvested);
+                profitData.push(Math.max(0, roundedProfit));
+
+                if (year === 10) {
+                    elKpiTenYearValue.textContent = `$ ${formatCurrency(roundedTotal)}`;
+                    elKpiTenYearSub.textContent = `年化 ${elAnnualRate.value || 0}% • 月投 $${formatCurrency(monthly)}`;
+                }
+
+                const isMilestone = year === 5 || year === 10;
+                const tr = document.createElement('tr');
+                tr.className = isMilestone
+                    ? 'bg-emerald-50/40 hover:bg-emerald-50/70 transition-colors'
+                    : 'hover:bg-slate-50/90 transition-colors';
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 whitespace-nowrap font-medium text-slate-700">
+                        <span class="inline-flex items-center gap-1.5">
+                            第 ${year} 年
+                            ${year === 10 ? '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-700">10Y</span>' : ''}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">$ ${formatCurrency(roundedInvested)}</td>
+                    <td class="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">$ ${formatCurrency(roundedTotal)}</td>
+                    <td class="py-3 px-4 text-right font-mono tabular-nums font-semibold text-emerald-600 whitespace-nowrap">+ $ ${formatCurrency(roundedProfit)}</td>
+                `;
+                elProjectionTableBody.appendChild(tr);
+            }
+
+            renderProjectionChart(chartLabels, principalData, profitData);
+        }
+
+        btnCalculate.addEventListener('click', calculateProjection);
+
+        // 網頁載入時初始化畫面
+        renderAssets();
+    </script>
 </body>
 </html>

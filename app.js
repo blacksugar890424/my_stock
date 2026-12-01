@@ -46,12 +46,11 @@ function getPastDateString(daysAgo) {
     return date.toISOString().split('T')[0];
 }
 
-// 查詢台股（使用 FinMind 開放資料 API，支援原生 CORS、免代理、穩定快速）
+// 查詢台股（直連 FinMind 開放資料 API，支援原生 CORS、無須代理）
 async function fetchTaiwanStock(code) {
     const cleanCode = code.replace(/\.TWO?$/i, '');
-    const startDate = getPastDateString(10); // 抓取近10天資料，避開週末與連假
+    const startDate = getPastDateString(14); // 抓取近14天資料，避開週末與連假
 
-    // 1. 並行查詢「股票中文名稱」與「最新收盤價」
     const infoUrl = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo&data_id=${cleanCode}`;
     const priceUrl = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${cleanCode}&start_date=${startDate}`;
 
@@ -71,10 +70,9 @@ async function fetchTaiwanStock(code) {
         throw new Error(`找不到台股代碼 ${cleanCode}`);
     }
 
-    // 取得最新一筆交易日的收盤價
     const latestRecord = priceJson.data[priceJson.data.length - 1];
-    const stockName = (infoJson.data && infoJson.data.length > 0) 
-        ? infoJson.data[0].stock_name 
+    const stockName = (infoJson.data && infoJson.data.length > 0)
+        ? infoJson.data[0].stock_name
         : cleanCode;
 
     return {
@@ -85,30 +83,29 @@ async function fetchTaiwanStock(code) {
     };
 }
 
-// 查詢美股（使用 Finnhub 免費公開沙盒/展示金鑰，支援原生 CORS）
+// 查詢美股（直連 FinMind 美股資料集，支援原生 CORS、無須代理）
 async function fetchUSStock(symbol) {
     const cleanSymbol = symbol.trim().toUpperCase();
-    // 使用公開測試 Token 查詢即時報價
-    const token = 'sandbox_c8k2v2aad3ift3b8c0g0'; 
-    const quoteUrl = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(cleanSymbol)}&token=${token}`;
+    const startDate = getPastDateString(14);
 
-    const res = await fetch(quoteUrl);
+    const priceUrl = `https://api.finmindtrade.com/api/v4/data?dataset=USStockPrice&data_id=${encodeURIComponent(cleanSymbol)}&start_date=${startDate}`;
+    const res = await fetch(priceUrl);
+
     if (!res.ok) {
         throw new Error(`無法查詢美股 ${cleanSymbol}`);
     }
 
-    const data = await res.json();
-    // Finnhub 的 c 代表 Current price (現價)，pc 代表 Previous close (昨收)
-    const price = data.c || data.pc;
-
-    if (!price || price <= 0) {
+    const json = await res.json();
+    if (!json.data || json.data.length === 0) {
         throw new Error(`找不到美股代碼 ${cleanSymbol}`);
     }
 
+    const latestRecord = json.data[json.data.length - 1];
     return {
         symbol: cleanSymbol,
         name: cleanSymbol,
-        price: price
+        price: latestRecord.Close || latestRecord.close,
+        date: latestRecord.date
     };
 }
 
